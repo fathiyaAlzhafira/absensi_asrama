@@ -31,6 +31,8 @@ use Cake\Validation\Validator;
  */
 class UsersTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     /**
      * Initialize method
      *
@@ -41,7 +43,9 @@ class UsersTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('user');
+        $tableName = $this->resolveTableName('users', 'user');
+        $this->ensureUsersExtraColumns($tableName);
+        $this->setTable($tableName);
         $this->setDisplayField('nama');
         $this->setPrimaryKey('id');
 

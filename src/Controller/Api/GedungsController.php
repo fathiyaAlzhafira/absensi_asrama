@@ -71,6 +71,7 @@ class GedungsController extends ApiController
                 $floor = $floors->newEntity([
                     'gedung_id' => $building->id,
                     'nomor_lantai' => $number,
+                    'nama' => 'Lantai ' . $number,
                     'created_at' => $timestamp,
                     'updated_at' => $timestamp,
                 ]);
@@ -161,6 +162,7 @@ class GedungsController extends ApiController
                         $floor = $floors->newEntity([
                             'gedung_id' => $building->id,
                             'nomor_lantai' => $number,
+                            'nama' => 'Lantai ' . $number,
                             'created_at' => $now,
                             'updated_at' => $now,
                         ]);

@@ -82,4 +82,25 @@ class GeoJsonFenceTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         GeoJsonFence::parse($geometry);
     }
+
+    public function testEdgeToleranceMetersAcceptsNearbyPointAndRejectsFarPoint(): void
+    {
+        $dormPolygon = [
+            'type' => 'Polygon',
+            'coordinates' => [[
+                [100.4590, -0.9145],
+                [100.4595, -0.9145],
+                [100.4595, -0.9140],
+                [100.4590, -0.9140],
+                [100.4590, -0.9145],
+            ]],
+        ];
+
+        // ~15 meter di utara tepi poligon: di luar tanpa toleransi, tetapi diterima dalam toleransi 35 meter.
+        self::assertFalse(GeoJsonFence::contains($dormPolygon, -0.9138643, 100.45925, 0.0));
+        self::assertTrue(GeoJsonFence::contains($dormPolygon, -0.9138643, 100.45925, 35.0));
+
+        // ~100 meter di utara tepi poligon: tetap ditolak meski diberi toleransi 35 meter.
+        self::assertFalse(GeoJsonFence::contains($dormPolygon, -0.9130954, 100.45925, 35.0));
+    }
 }

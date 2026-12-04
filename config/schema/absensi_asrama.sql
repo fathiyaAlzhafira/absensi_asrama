@@ -10,6 +10,14 @@ USE `absensi_asrama`;
 
 -- Matikan foreign key check sementara agar drop/create berjalan aman
 SET FOREIGN_KEY_CHECKS = 0;
+DROP VIEW IF EXISTS `izins`;
+DROP VIEW IF EXISTS `presensis`;
+DROP VIEW IF EXISTS `users`;
+DROP VIEW IF EXISTS `kamars`;
+DROP VIEW IF EXISTS `gedungs`;
+DROP VIEW IF EXISTS `lantais`;
+DROP VIEW IF EXISTS `auth_tokens`;
+
 DROP TABLE IF EXISTS `izin`;
 DROP TABLE IF EXISTS `presensi`;
 DROP TABLE IF EXISTS `user`;
@@ -18,14 +26,6 @@ DROP TABLE IF EXISTS `gedung`;
 DROP TABLE IF EXISTS `lantai`;
 DROP TABLE IF EXISTS `auth_token`;
 DROP TABLE IF EXISTS `pengaturan_presensi`;
-
-DROP VIEW IF EXISTS `izins`;
-DROP VIEW IF EXISTS `presensis`;
-DROP VIEW IF EXISTS `users`;
-DROP VIEW IF EXISTS `kamars`;
-DROP VIEW IF EXISTS `gedungs`;
-DROP VIEW IF EXISTS `lantais`;
-DROP VIEW IF EXISTS `auth_tokens`;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ----------------------------------------------------------
@@ -67,7 +67,7 @@ CREATE TABLE `lantai` (
     `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     `gedung_id` INT UNSIGNED NOT NULL,
     `nomor_lantai` INT UNSIGNED NOT NULL,
-    `nama` VARCHAR(80) NOT NULL,
+    `nama` VARCHAR(80) NOT NULL DEFAULT 'Lantai 1',
     `created_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT `fk_lantai_gedung` FOREIGN KEY (`gedung_id`) 
@@ -175,6 +175,47 @@ CREATE TABLE `auth_token` (
     CONSTRAINT `fk_auth_token_user` FOREIGN KEY (`user_id`) 
         REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------
+-- DATA AWAL (SEED DATA DEFAULT)
+-- ----------------------------------------------------------
+
+INSERT INTO `pengaturan_presensi` (`id`, `jam_subuh_mulai`, `jam_subuh_selesai`, `jam_malam_mulai`, `jam_malam_selesai`, `lat_default`, `long_default`, `radius_default_meter`)
+VALUES (1, '04:00:00', '06:00:00', '18:00:00', '20:30:00', -0.91420000, 100.46190000, 100);
+
+-- Data Pengguna Awal Admin & Fasilitator (password default: password123)
+INSERT INTO `user` (`id`, `nama`, `nim`, `asal`, `kamar_id`, `gedung_id`, `lantai`, `jekel`, `email`, `password`, `role`, `no_hp`) VALUES
+(1, 'Administrator Asrama', NULL, 'Padang', NULL, NULL, NULL, 'L', 'admin@unand.ac.id', '$2y$12$isvhTbxMUyEk7eGnChrRfu942OqoMOG/Su10yPnmOHJHwHWf.fD7a', 'admin', '081234567890'),
+(2, 'Fasil Muhammad Rizky', '2111522001', 'Bukittinggi', NULL, NULL, NULL, 'L', 'fasil.rizky@unand.ac.id', '$2y$12$isvhTbxMUyEk7eGnChrRfu942OqoMOG/Su10yPnmOHJHwHWf.fD7a', 'fasil', '081298765432'),
+(3, 'Fasil Siti Nurhaliza', '2111522002', 'Payakumbuh', NULL, NULL, NULL, 'P', 'fasil.siti@unand.ac.id', '$2y$12$isvhTbxMUyEk7eGnChrRfu942OqoMOG/Su10yPnmOHJHwHWf.fD7a', 'fasil', '081211223344');
+
+-- Data Gedung
+INSERT INTO `gedung` (`id`, `nama`, `id_user`, `latitude`, `longitude`, `radius_meter`, `keterangan`, `geofence_geojson`, `is_active`) VALUES
+(1, 'Asrama Putra Unand (Gedung A)', 2, -0.91420000, 100.46190000, 100, 'Gedung asrama khusus mahasiswa putra', '{"type":"Polygon","coordinates":[[[100.4614,-0.9137],[100.4624,-0.9137],[100.4624,-0.9147],[100.4614,-0.9147],[100.4614,-0.9137]]]}', 1),
+(2, 'Asrama Putri Unand (Gedung B)', 3, -0.91480000, 100.46250000, 100, 'Gedung asrama khusus mahasiswi putri', '{"type":"Polygon","coordinates":[[[100.4620,-0.9143],[100.4630,-0.9143],[100.4630,-0.9153],[100.4620,-0.9153],[100.4620,-0.9143]]]}', 1);
+
+UPDATE `user` SET `gedung_id` = 1, `lantai` = 1 WHERE `id` = 2;
+UPDATE `user` SET `gedung_id` = 2, `lantai` = 1 WHERE `id` = 3;
+
+-- Data Lantai
+INSERT INTO `lantai` (`id`, `gedung_id`, `nomor_lantai`, `nama`) VALUES
+(1, 1, 1, 'Lantai 1'),
+(2, 1, 2, 'Lantai 2'),
+(3, 2, 1, 'Lantai 1');
+
+-- Data Kamar
+INSERT INTO `kamar` (`id`, `gedung_id`, `nomor_kamar`, `lantai`, `kapasitas`) VALUES
+(1, 1, 'A-101', 1, 4),
+(2, 1, 'A-102', 1, 4),
+(3, 1, 'A-201', 2, 4),
+(4, 2, 'B-101', 1, 4),
+(5, 2, 'B-102', 1, 4);
+
+-- Data Penghuni Asrama (password default: password123)
+INSERT INTO `user` (`id`, `nama`, `nim`, `asal`, `kamar_id`, `gedung_id`, `lantai`, `jekel`, `email`, `password`, `role`, `no_hp`) VALUES
+(4, 'Ahmad Fauzan', '2311521001', 'Solok', 1, 1, 1, 'L', 'ahmad.fauzan@student.unand.ac.id', '$2y$12$isvhTbxMUyEk7eGnChrRfu942OqoMOG/Su10yPnmOHJHwHWf.fD7a', 'penghuni', '081300010002'),
+(5, 'Budi Santoso', '2311521002', 'Pariaman', 1, 1, 1, 'L', 'budi.santoso@student.unand.ac.id', '$2y$12$isvhTbxMUyEk7eGnChrRfu942OqoMOG/Su10yPnmOHJHwHWf.fD7a', 'penghuni', '081300010003'),
+(6, 'Annisa Rahma', '2311522003', 'Padang Panjang', 4, 2, 1, 'P', 'annisa.rahma@student.unand.ac.id', '$2y$12$isvhTbxMUyEk7eGnChrRfu942OqoMOG/Su10yPnmOHJHwHWf.fD7a', 'penghuni', '081300010004');
 
 -- ----------------------------------------------------------
 -- ALIAS VIEWS UNTUK COMPATIBILITY

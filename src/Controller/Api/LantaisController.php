@@ -90,7 +90,7 @@ class LantaisController extends ApiController
         if ($floor === null) {
             return $this->jsonError('Lantai tidak ditemukan.', 404);
         }
-        $data = $this->prepareData($this->request->getData(), false);
+        $data = $this->prepareData($this->request->getData(), false, $floor);
         if ($data instanceof Response) {
             return $data;
         }
@@ -157,7 +157,7 @@ class LantaisController extends ApiController
      * @param array<string, mixed> $data
      * @return array<string, mixed>|Response
      */
-    private function prepareData(array $data, bool $creating): array|Response
+    private function prepareData(array $data, bool $creating, ?object $existing = null): array|Response
     {
         $prepared = array_intersect_key($data, array_flip(['gedung_id', 'nomor_lantai', 'nama']));
         if ($creating || array_key_exists('gedung_id', $prepared)) {
@@ -178,13 +178,20 @@ class LantaisController extends ApiController
             }
             $prepared['nomor_lantai'] = $floorNumber;
         }
-        if (array_key_exists('nama', $prepared)) {
-            if ($prepared['nama'] !== null && !is_string($prepared['nama'])) {
+        if ($creating || array_key_exists('nama', $prepared) || trim((string)($existing->nama ?? '')) === '') {
+            $rawName = $prepared['nama'] ?? null;
+            if ($rawName !== null && !is_string($rawName)) {
                 return $this->jsonError('nama lantai harus berupa teks.', 422);
             }
-            $prepared['nama'] = trim((string)$prepared['nama']) ?: null;
-            if ($prepared['nama'] !== null && mb_strlen($prepared['nama']) > 80) {
-                return $this->jsonError('nama lantai maksimal 80 karakter.', 422);
+            $trimmed = trim((string)($rawName ?? ''));
+            if ($trimmed === '') {
+                $floorNumber = $prepared['nomor_lantai'] ?? ($existing->nomor_lantai ?? 1);
+                $prepared['nama'] = 'Lantai ' . $floorNumber;
+            } else {
+                if (mb_strlen($trimmed) > 80) {
+                    return $this->jsonError('nama lantai maksimal 80 karakter.', 422);
+                }
+                $prepared['nama'] = $trimmed;
             }
         }
 

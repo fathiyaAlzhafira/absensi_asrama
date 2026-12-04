@@ -149,6 +149,7 @@ class KamarsController extends ApiController
         $floor = $floors->newEntity([
             'gedung_id' => $buildingId,
             'nomor_lantai' => $floorNumber,
+            'nama' => 'Lantai ' . $floorNumber,
             'created_at' => $now,
             'updated_at' => $now,
         ]);

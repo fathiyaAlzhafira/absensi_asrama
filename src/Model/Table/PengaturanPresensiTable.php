@@ -27,6 +27,8 @@ use Cake\Validation\Validator;
  */
 class PengaturanPresensiTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     /**
      * Initialize method
      *
@@ -37,7 +39,7 @@ class PengaturanPresensiTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('pengaturan_presensi');
+        $this->setTable($this->resolveTableName('pengaturan_presensi', 'pengaturan_presensi'));
         $this->setDisplayField('id');
         $this->setPrimaryKey('id');
     }

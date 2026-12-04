@@ -29,6 +29,8 @@ use Cake\Validation\Validator;
  */
 class PresensisTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     /**
      * Initialize method
      *
@@ -39,7 +41,7 @@ class PresensisTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('presensi');
+        $this->setTable($this->resolveTableName('presensis', 'presensi'));
         $this->setDisplayField('sesi');
         $this->setPrimaryKey('id');
 

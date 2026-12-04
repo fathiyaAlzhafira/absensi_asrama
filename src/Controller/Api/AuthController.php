@@ -41,6 +41,7 @@ class AuthController extends ApiController
         }
 
         $usersTable = $this->fetchTable('Users');
+        $this->ensureDefaultSeedData();
 
         // Cari akun berdasarkan email atau NIM (dukung juga alias 'admin')
         $whereOr = [
@@ -375,6 +376,220 @@ class AuthController extends ApiController
         }
 
         return false;
+    }
+
+    /**
+     * Mengisi data awal otomatis apabila tabel pengguna masih kosong
+     * (misalnya sesudah mengimpor skema SQL kosong).
+     */
+    private function ensureDefaultSeedData(): void
+    {
+        $usersTable = $this->fetchTable('Users');
+        if ($usersTable->find()->count() > 0) {
+            return;
+        }
+
+        $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
+        $defaultPasswordHash = password_hash('password123', PASSWORD_DEFAULT);
+
+        $usersTable->getConnection()->transactional(function () use ($usersTable, $now, $defaultPasswordHash): void {
+            if ($usersTable->find()->count() > 0) {
+                return;
+            }
+
+            $pengaturanTable = $this->fetchTable('PengaturanPresensi');
+            if ($pengaturanTable->find()->count() === 0) {
+                $pengaturan = $pengaturanTable->newEntity([
+                    'jam_subuh_mulai' => '04:00:00',
+                    'jam_subuh_selesai' => '06:00:00',
+                    'jam_malam_mulai' => '18:00:00',
+                    'jam_malam_selesai' => '20:30:00',
+                    'lat_default' => '-0.91420000',
+                    'long_default' => '100.46190000',
+                    'radius_default_meter' => 100,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $pengaturanTable->save($pengaturan);
+            }
+
+            $admin = $usersTable->newEntity([
+                'nama' => 'Administrator Asrama',
+                'nim' => null,
+                'asal' => 'Padang',
+                'kamar_id' => null,
+                'jekel' => 'L',
+                'email' => 'admin@unand.ac.id',
+                'password' => $defaultPasswordHash,
+                'role' => 'admin',
+                'no_hp' => '081234567890',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $usersTable->saveOrFail($admin);
+
+            $fasil1 = $usersTable->newEntity([
+                'nama' => 'Fasil Muhammad Rizky',
+                'nim' => '2111522001',
+                'asal' => 'Bukittinggi',
+                'kamar_id' => null,
+                'jekel' => 'L',
+                'email' => 'fasil.rizky@unand.ac.id',
+                'password' => $defaultPasswordHash,
+                'role' => 'fasil',
+                'no_hp' => '081298765432',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $usersTable->saveOrFail($fasil1);
+
+            $fasil2 = $usersTable->newEntity([
+                'nama' => 'Fasil Siti Nurhaliza',
+                'nim' => '2111522002',
+                'asal' => 'Payakumbuh',
+                'kamar_id' => null,
+                'jekel' => 'P',
+                'email' => 'fasil.siti@unand.ac.id',
+                'password' => $defaultPasswordHash,
+                'role' => 'fasil',
+                'no_hp' => '081211223344',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $usersTable->saveOrFail($fasil2);
+
+            $gedungsTable = $this->fetchTable('Gedungs');
+            $gedungA = $gedungsTable->find()->where(['nama' => 'Asrama Putra Unand (Gedung A)'])->first();
+            if ($gedungA === null) {
+                $gedungA = $gedungsTable->newEntity([
+                    'nama' => 'Asrama Putra Unand (Gedung A)',
+                    'id_user' => $fasil1->id,
+                    'latitude' => '-0.91420000',
+                    'longitude' => '100.46190000',
+                    'radius_meter' => 100,
+                    'keterangan' => 'Gedung asrama khusus mahasiswa putra',
+                    'geofence_geojson' => json_encode([
+                        'type' => 'Polygon',
+                        'coordinates' => [[[100.4614, -0.9137], [100.4624, -0.9137], [100.4624, -0.9147], [100.4614, -0.9147], [100.4614, -0.9137]]],
+                    ]),
+                    'is_active' => true,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $gedungsTable->saveOrFail($gedungA);
+            }
+
+            $gedungB = $gedungsTable->find()->where(['nama' => 'Asrama Putri Unand (Gedung B)'])->first();
+            if ($gedungB === null) {
+                $gedungB = $gedungsTable->newEntity([
+                    'nama' => 'Asrama Putri Unand (Gedung B)',
+                    'id_user' => $fasil2->id,
+                    'latitude' => '-0.91480000',
+                    'longitude' => '100.46250000',
+                    'radius_meter' => 100,
+                    'keterangan' => 'Gedung asrama khusus mahasiswi putri',
+                    'geofence_geojson' => json_encode([
+                        'type' => 'Polygon',
+                        'coordinates' => [[[100.4620, -0.9143], [100.4630, -0.9143], [100.4630, -0.9153], [100.4620, -0.9153], [100.4620, -0.9143]]],
+                    ]),
+                    'is_active' => true,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $gedungsTable->saveOrFail($gedungB);
+            }
+
+            $fasil1->gedung_id = $gedungA->id;
+            $fasil1->lantai = 1;
+            $usersTable->save($fasil1);
+
+            $fasil2->gedung_id = $gedungB->id;
+            $fasil2->lantai = 1;
+            $usersTable->save($fasil2);
+
+            $lantaisTable = $this->fetchTable('Lantais');
+            foreach ([[$gedungA->id, 1], [$gedungA->id, 2], [$gedungB->id, 1]] as [$gId, $noLantai]) {
+                if (!$lantaisTable->exists(['gedung_id' => $gId, 'nomor_lantai' => $noLantai])) {
+                    $floor = $lantaisTable->newEntity([
+                        'gedung_id' => $gId,
+                        'nomor_lantai' => $noLantai,
+                        'nama' => 'Lantai ' . $noLantai,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    $lantaisTable->save($floor);
+                }
+            }
+
+            $kamarsTable = $this->fetchTable('Kamars');
+            $roomDefs = [
+                ['gedung_id' => $gedungA->id, 'nomor_kamar' => 'A-101', 'lantai' => 1, 'kapasitas' => 4],
+                ['gedung_id' => $gedungA->id, 'nomor_kamar' => 'A-102', 'lantai' => 1, 'kapasitas' => 4],
+                ['gedung_id' => $gedungA->id, 'nomor_kamar' => 'A-201', 'lantai' => 2, 'kapasitas' => 4],
+                ['gedung_id' => $gedungB->id, 'nomor_kamar' => 'B-101', 'lantai' => 1, 'kapasitas' => 4],
+                ['gedung_id' => $gedungB->id, 'nomor_kamar' => 'B-102', 'lantai' => 1, 'kapasitas' => 4],
+            ];
+            $roomsByNumber = [];
+            foreach ($roomDefs as $def) {
+                $existingRoom = $kamarsTable->find()
+                    ->where(['gedung_id' => $def['gedung_id'], 'nomor_kamar' => $def['nomor_kamar']])
+                    ->first();
+                if ($existingRoom === null) {
+                    $existingRoom = $kamarsTable->newEntity($def + [
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    $kamarsTable->saveOrFail($existingRoom);
+                }
+                $roomsByNumber[$def['nomor_kamar']] = $existingRoom;
+            }
+
+            $residents = [
+                [
+                    'nama' => 'Ahmad Fauzan',
+                    'nim' => '2311521001',
+                    'asal' => 'Solok',
+                    'kamar_id' => $roomsByNumber['A-101']->id,
+                    'gedung_id' => $gedungA->id,
+                    'lantai' => 1,
+                    'jekel' => 'L',
+                    'email' => 'ahmad.fauzan@student.unand.ac.id',
+                    'no_hp' => '081300010002',
+                ],
+                [
+                    'nama' => 'Budi Santoso',
+                    'nim' => '2311521002',
+                    'asal' => 'Pariaman',
+                    'kamar_id' => $roomsByNumber['A-101']->id,
+                    'gedung_id' => $gedungA->id,
+                    'lantai' => 1,
+                    'jekel' => 'L',
+                    'email' => 'budi.santoso@student.unand.ac.id',
+                    'no_hp' => '081300010003',
+                ],
+                [
+                    'nama' => 'Annisa Rahma',
+                    'nim' => '2311522003',
+                    'asal' => 'Padang Panjang',
+                    'kamar_id' => $roomsByNumber['B-101']->id,
+                    'gedung_id' => $gedungB->id,
+                    'lantai' => 1,
+                    'jekel' => 'P',
+                    'email' => 'annisa.rahma@student.unand.ac.id',
+                    'no_hp' => '081300010004',
+                ],
+            ];
+
+            foreach ($residents as $resData) {
+                $resident = $usersTable->newEntity($resData + [
+                    'password' => $defaultPasswordHash,
+                    'role' => 'penghuni',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $usersTable->saveOrFail($resident);
+            }
+        });
     }
 
     /**

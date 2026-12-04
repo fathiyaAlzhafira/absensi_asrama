@@ -29,6 +29,8 @@ use Cake\Validation\Validator;
  */
 class GedungsTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     /**
      * Initialize method
      *
@@ -39,7 +41,7 @@ class GedungsTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('gedung');
+        $this->setTable($this->resolveTableName('gedungs', 'gedung'));
         $this->setDisplayField('nama');
         $this->setPrimaryKey('id');
 

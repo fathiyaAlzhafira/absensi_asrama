@@ -30,6 +30,8 @@ use Cake\Validation\Validator;
  */
 class KamarsTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     /**
      * Initialize method
      *
@@ -40,7 +42,7 @@ class KamarsTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('kamar');
+        $this->setTable($this->resolveTableName('kamars', 'kamar'));
         $this->setDisplayField('nomor_kamar');
         $this->setPrimaryKey('id');
 

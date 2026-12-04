@@ -7,11 +7,13 @@ use Cake\ORM\Table;
 
 class AuthTokensTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     public function initialize(array $config): void
     {
         parent::initialize($config);
 
-        $this->setTable('auth_token');
+        $this->setTable($this->resolveTableName('auth_tokens', 'auth_token'));
         $this->setPrimaryKey('id');
 
         $this->belongsTo('Users', [

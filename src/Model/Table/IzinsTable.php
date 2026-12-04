@@ -29,6 +29,8 @@ use Cake\Validation\Validator;
  */
 class IzinsTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     /**
      * Initialize method
      *
@@ -39,7 +41,7 @@ class IzinsTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('izin');
+        $this->setTable($this->resolveTableName('izins', 'izin'));
         $this->setDisplayField('jenis_izin');
         $this->setPrimaryKey('id');
 

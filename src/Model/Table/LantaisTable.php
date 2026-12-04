@@ -9,10 +9,12 @@ use Cake\Validation\Validator;
 
 class LantaisTable extends Table
 {
+    use ResolvesTableNameTrait;
+
     public function initialize(array $config): void
     {
         parent::initialize($config);
-        $this->setTable('lantai');
+        $this->setTable($this->resolveTableName('lantais', 'lantai'));
         $this->setDisplayField('nomor_lantai');
         $this->setPrimaryKey('id');
 
