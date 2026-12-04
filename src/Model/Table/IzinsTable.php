@@ -39,7 +39,7 @@ class IzinsTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('izin');
+        $this->setTable('izins');
         $this->setDisplayField('jenis_izin');
         $this->setPrimaryKey('id');
 

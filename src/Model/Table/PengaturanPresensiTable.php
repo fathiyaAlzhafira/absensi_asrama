@@ -37,7 +37,7 @@ class PengaturanPresensiTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('pengaturan_presensi');
+        $this->setTable('pengaturan_presensis');
         $this->setDisplayField('id');
         $this->setPrimaryKey('id');
     }

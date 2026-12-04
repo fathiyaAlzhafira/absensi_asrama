@@ -39,7 +39,7 @@ class PresensisTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('presensi');
+        $this->setTable('presensis');
         $this->setDisplayField('sesi');
         $this->setPrimaryKey('id');
 

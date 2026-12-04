@@ -41,7 +41,7 @@ class UsersTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('user');
+        $this->setTable('users');
         $this->setDisplayField('nama');
         $this->setPrimaryKey('id');
 

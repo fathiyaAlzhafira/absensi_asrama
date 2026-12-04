@@ -40,7 +40,7 @@ class KamarsTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('kamar');
+        $this->setTable('kamars');
         $this->setDisplayField('nomor_kamar');
         $this->setPrimaryKey('id');
 

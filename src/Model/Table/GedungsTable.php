@@ -39,7 +39,7 @@ class GedungsTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('gedung');
+        $this->setTable('gedungs');
         $this->setDisplayField('nama');
         $this->setPrimaryKey('id');
 
