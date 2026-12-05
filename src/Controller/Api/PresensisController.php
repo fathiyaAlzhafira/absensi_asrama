@@ -533,8 +533,7 @@ class PresensisController extends ApiController
                 'nama' => $gedung->nama,
             ];
 
-            $fasilLantai = !empty($user->lantai) ? (int)$user->lantai : null;
-            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id, $fasilLantai);
+            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id);
             if (empty($penghuniIds)) {
                 return $this->jsonSuccess([
                     'gedung' => $gedungInfo,

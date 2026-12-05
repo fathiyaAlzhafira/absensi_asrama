@@ -53,7 +53,7 @@ class UsersController extends ApiController
                 return $this->authErrorResponse;
             }
 
-            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id, $user->lantai ? (int)$user->lantai : null);
+            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id);
             if (empty($penghuniIds)) {
                 return $this->jsonSuccess([]);
             }
@@ -155,7 +155,7 @@ class UsersController extends ApiController
             return $this->jsonError('Penghuni tidak ditemukan.', 404);
         }
 
-        // Fasil hanya boleh lihat penghuni di gedung binaannya (dan lantai binaannya jika dispesifikasikan)
+        // Fasil hanya boleh lihat penghuni di gedung binaannya
         if ($auth->role === 'fasil') {
             if ($user->role !== 'penghuni') {
                 return $this->jsonError('Akses ditolak. Hanya data penghuni yang dapat dilihat.', 403);
@@ -167,12 +167,6 @@ class UsersController extends ApiController
             $userGedungId = $user->kamar?->gedung_id ?? $user->gedung_id;
             if ((int)$userGedungId !== (int)$gedung->id) {
                 return $this->jsonError('Akses ditolak. Penghuni ini bukan bagian dari gedung binaan Anda.', 403);
-            }
-            $userLantai = $user->kamar?->lantai ?? $user->lantai;
-            if (!empty($auth->lantai) && !empty($userLantai)) {
-                if ((int)$userLantai !== (int)$auth->lantai) {
-                    return $this->jsonError('Akses ditolak. Penghuni ini bukan bagian dari lantai binaan Anda.', 403);
-                }
             }
         }
 
