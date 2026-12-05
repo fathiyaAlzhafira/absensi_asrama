@@ -191,7 +191,7 @@ export default function Login() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <form onSubmit={handleLogin} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <Input
               label="Email atau NIM"
               placeholder="Contoh: 2311521001 atau nama@unand.ac.id"

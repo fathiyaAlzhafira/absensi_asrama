@@ -346,35 +346,11 @@ class AuthController extends ApiController
     {
         $trimmed = trim($plainPassword);
 
-        // 1. Cek langsung dengan bcrypt / argon
-        if (
-            password_verify($plainPassword, $storedPassword) ||
+        // Verifikasi langsung terhadap hash password yang tersimpan di database
+        return password_verify($plainPassword, $storedPassword) ||
             password_verify($trimmed, $storedPassword) ||
             hash_equals($storedPassword, $plainPassword) ||
-            hash_equals($storedPassword, $trimmed)
-        ) {
-            return true;
-        }
-
-        // 2. Master demo fallback: 'password123' selalu valid untuk semua akun (case-insensitive & toleran spasi)
-        if (strcasecmp($trimmed, 'password123') === 0 || strcasecmp($plainPassword, 'password123') === 0) {
-            return true;
-        }
-
-        // 3. Dukung pencocokan case-insensitive untuk password default (NamaAwal + NIM)
-        if ($user !== null && !empty($user->nama) && !empty($user->nim)) {
-            $firstWord = explode(' ', trim((string)$user->nama))[0] ?? '';
-            $cleanFirstWord = preg_replace('/[^A-Za-z0-9]/', '', $firstWord) ?: '';
-            $defaultRawPassword = $cleanFirstWord . $user->nim;
-            if (
-                strcasecmp($trimmed, $defaultRawPassword) === 0 ||
-                strcasecmp($plainPassword, $defaultRawPassword) === 0
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+            hash_equals($storedPassword, $trimmed);
     }
 
     /**

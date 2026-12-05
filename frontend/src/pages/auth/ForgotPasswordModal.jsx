@@ -99,7 +99,7 @@ export default function ForgotPasswordModal({
           </div>
         )}
 
-        <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={onSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <Input
             label="Email atau NIM Terdaftar"
             placeholder="Contoh: 2311521001 atau nama@unand.ac.id"

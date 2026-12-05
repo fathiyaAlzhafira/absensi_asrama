@@ -8,9 +8,24 @@ const PRIMARY_API_URL = '/api';
 const FALLBACK_API_URL = 'http://127.0.0.1:8765/api';
 
 /**
+ * Membaca token sesi yang valid dari localStorage.
+ * Mengembalikan null apabila kosong, 'null', atau 'undefined'.
+ */
+export function getValidToken() {
+  const raw = localStorage.getItem('asrama_token');
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') {
+    localStorage.removeItem('asrama_token');
+    return null;
+  }
+  return trimmed;
+}
+
+/**
  * Membersihkan sesi lokal ketika backend mengembalikan HTTP 401.
  */
-function clearInvalidSession() {
+export function clearInvalidSession() {
   localStorage.removeItem('asrama_token');
   localStorage.removeItem('asrama_auth_user');
 
@@ -20,7 +35,7 @@ function clearInvalidSession() {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  const token = localStorage.getItem('asrama_token');
+  const token = getValidToken();
 
   const defaultHeaders = {
     Accept: 'application/json',
@@ -153,7 +168,7 @@ export const api = {
   },
 
   getPresensiPhoto: async (id) => {
-    const token = localStorage.getItem('asrama_token');
+    const token = getValidToken();
     const headers = {
       'Accept': 'image/jpeg',
       ...(token ? { 'Authorization': `Bearer ${token}` } : {})
@@ -164,6 +179,10 @@ export const api = {
       response = await fetch(`${PRIMARY_API_URL}/presensis/${id}/photo`, { headers });
     } catch {
       response = await fetch(`${FALLBACK_API_URL}/presensis/${id}/photo`, { headers });
+    }
+
+    if (response.status === 401) {
+      clearInvalidSession();
     }
 
     if (!response.ok) {

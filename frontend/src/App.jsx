@@ -39,28 +39,17 @@ import LaporanGlobal from './pages/admin/LaporanGlobal';
 
 // Helper component for Root Redirect
 function RootRedirect() {
-  const { user, role, loading } = useAuth();
+  const { isAuthenticated, role, loading } = useAuth();
 
   if (loading) {
     return <SessionLoadingScreen />;
   }
 
-  if (!user) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
   return <Navigate to={getDashboardPath(role)} replace />;
-}
-
-// Protected Route khusus Administrator
-function AdminRoute({ children }) {
-  const { user, role } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
-  if (role !== 'admin') {
-    if (role === 'fasil') return <Navigate to="/fasil/dashboard" replace />;
-    return <Navigate to="/penghuni/dashboard" replace />;
-  }
-  return children;
 }
 
 export default function App() {
@@ -85,7 +74,7 @@ export default function App() {
             {/* Main App Layout - Dilindungi ProtectedRoute (Harus sudah login) */}
             <Route
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['admin', 'fasil', 'penghuni']}>
                   <MainLayout />
                 </ProtectedRoute>
               }

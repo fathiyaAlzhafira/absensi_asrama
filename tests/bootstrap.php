@@ -58,3 +58,33 @@ ConnectionHelper::addTestAliases();
 // (new SchemaLoader())->loadSqlFiles('./tests/schema.sql', 'test');
 
 (new Migrator())->run();
+
+// Pastikan tabel pada database test SQLite menggunakan nama singular sesuai Table classes
+$testConnection = \Cake\Datasource\ConnectionManager::get('test');
+$driver = $testConnection->getDriver();
+if ($driver instanceof \Cake\Database\Driver\Sqlite) {
+    $testConnection->execute('PRAGMA foreign_keys = OFF');
+    $tableRenames = [
+        'auth_tokens' => 'auth_token',
+        'izins' => 'izin',
+        'presensis' => 'presensi',
+        'kamars' => 'kamar',
+        'lantais' => 'lantai',
+        'gedungs' => 'gedung',
+        'users' => 'user',
+    ];
+    foreach ($tableRenames as $oldName => $newName) {
+        $oldExists = $testConnection->execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+            [$oldName]
+        )->fetch();
+        $newExists = $testConnection->execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+            [$newName]
+        )->fetch();
+        if ($oldExists && !$newExists) {
+            $testConnection->execute("ALTER TABLE {$oldName} RENAME TO {$newName}");
+        }
+    }
+    $testConnection->execute('PRAGMA foreign_keys = ON');
+}

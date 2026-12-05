@@ -249,7 +249,7 @@ export default function Profile() {
                 <span>{passwordMessage.text}</span>
               </div>
             )}
-            <form className="profile-form" onSubmit={handleChangePassword}>
+            <form className="profile-form" onSubmit={handleChangePassword} noValidate>
               <Input label="Kata sandi saat ini" type="password" autoComplete="current-password" required value={passwordLama} onChange={(e) => setPasswordLama(e.target.value)} icon={LockKeyhole} />
               <Input label="Kata sandi baru (minimal 8 karakter)" type="password" autoComplete="new-password" required value={passwordBaru} onChange={(e) => setPasswordBaru(e.target.value)} icon={LockKeyhole} />
               <Input label="Konfirmasi kata sandi baru" type="password" autoComplete="new-password" required value={konfirmasiPassword} onChange={(e) => setKonfirmasiPassword(e.target.value)} icon={LockKeyhole} />

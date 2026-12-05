@@ -5,24 +5,56 @@ import React, {
   useEffect,
 } from 'react';
 
-import { api } from '../services/api';
+import { api, getValidToken } from '../services/api';
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('asrama_auth_user');
+export const ALLOWED_ROLES = ['admin', 'fasil', 'penghuni'];
 
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return null;
-      }
-    }
+/**
+ * Memastikan objek user memiliki struktur sesi yang sah (id & role valid).
+ */
+export function isValidAuthUser(candidate) {
+  return Boolean(
+    candidate &&
+    typeof candidate === 'object' &&
+    !Array.isArray(candidate) &&
+    candidate.id &&
+    ALLOWED_ROLES.includes(candidate.role)
+  );
+}
 
+/**
+ * Membaca dan memvalidasi sesi awal dari localStorage.
+ * Mengembalikan null apabila token/user kosong, null, "undefined", atau rusak.
+ */
+function readStoredAuthUser() {
+  const token = getValidToken();
+  const saved = localStorage.getItem('asrama_auth_user');
+
+  if (!token || !saved || saved === 'null' || saved === 'undefined') {
+    localStorage.removeItem('asrama_auth_user');
+    if (!token) localStorage.removeItem('asrama_token');
     return null;
-  });
+  }
+
+  try {
+    const parsed = JSON.parse(saved);
+    if (!isValidAuthUser(parsed)) {
+      localStorage.removeItem('asrama_auth_user');
+      localStorage.removeItem('asrama_token');
+      return null;
+    }
+    return { ...parsed, token };
+  } catch {
+    localStorage.removeItem('asrama_auth_user');
+    localStorage.removeItem('asrama_token');
+    return null;
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => readStoredAuthUser());
 
   // Loading true sampai sesi awal selesai diverifikasi.
   const [loading, setLoading] = useState(true);
@@ -31,7 +63,8 @@ export function AuthProvider({ children }) {
    * Sinkronisasi informasi pengguna ke localStorage.
    */
   useEffect(() => {
-    if (user) {
+    const token = getValidToken();
+    if (isValidAuthUser(user) && token) {
       localStorage.setItem(
         'asrama_auth_user',
         JSON.stringify(user)
@@ -44,16 +77,18 @@ export function AuthProvider({ children }) {
   }, [user]);
 
   /**
-   * Verifikasi sesi ketika aplikasi pertama kali dibuka atau akun berganti.
+   * Verifikasi sesi ke backend ketika aplikasi pertama kali dibuka atau akun berganti.
    */
   useEffect(() => {
     let active = true;
 
     const verifySession = async () => {
-      const token = user?.token || localStorage.getItem('asrama_token');
+      const token = getValidToken();
 
       if (!token) {
         if (active) {
+          localStorage.removeItem('asrama_auth_user');
+          localStorage.removeItem('asrama_token');
           setUser(null);
           setLoading(false);
         }
@@ -63,7 +98,7 @@ export function AuthProvider({ children }) {
       try {
         const response = await api.getProfile();
 
-        if (response?.status === 'success' && response.data) {
+        if (response?.status === 'success' && isValidAuthUser(response.data)) {
           if (active) {
             setUser((prev) => ({
               ...(prev || {}),
@@ -73,12 +108,18 @@ export function AuthProvider({ children }) {
             }));
           }
         } else {
-          throw new Error('Sesi tidak valid.');
+          const invalidErr = new Error('Sesi tidak valid.');
+          invalidErr.status = 401;
+          throw invalidErr;
         }
-      } catch {
-        if (active && !user) {
-          setUser(null);
-          localStorage.removeItem('asrama_token');
+      } catch (err) {
+        if (active) {
+          const isAuthFailure = err?.status === 401 || err?.status === 403 || !isValidAuthUser(user);
+          if (isAuthFailure) {
+            localStorage.removeItem('asrama_token');
+            localStorage.removeItem('asrama_auth_user');
+            setUser(null);
+          }
         }
       } finally {
         if (active) {
@@ -128,16 +169,13 @@ export function AuthProvider({ children }) {
       if (
         response &&
         response.status === 'success' &&
-        response.data &&
+        isValidAuthUser(response.data) &&
         response.data.token
       ) {
         const userData = response.data;
 
-        localStorage.setItem(
-          'asrama_token',
-          userData.token
-        );
-
+        localStorage.setItem('asrama_token', userData.token);
+        localStorage.setItem('asrama_auth_user', JSON.stringify(userData));
         setUser(userData);
 
         return {
@@ -164,24 +202,27 @@ export function AuthProvider({ children }) {
    */
   const logout = async () => {
     try {
-      if (localStorage.getItem('asrama_token')) {
+      if (getValidToken()) {
         await api.logout();
       }
     } catch (error) {
       console.error('Logout API error:', error);
     } finally {
-      setUser(null);
-
       localStorage.removeItem('asrama_auth_user');
       localStorage.removeItem('asrama_token');
+      setUser(null);
     }
   };
+
+  const token = getValidToken();
+  const isAuthenticated = Boolean(token && isValidAuthUser(user));
 
   return (
     <AuthContext.Provider
       value={{
-        user,
-        role: user?.role || 'guest',
+        user: isAuthenticated ? user : null,
+        role: isAuthenticated ? user.role : 'guest',
+        isAuthenticated,
         login,
         logout,
         loading,

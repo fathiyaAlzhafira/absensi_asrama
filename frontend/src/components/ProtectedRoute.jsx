@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isValidAuthUser } from '../context/AuthContext';
+import { getValidToken } from '../services/api';
 
 /**
  * Mendapatkan URL dashboard utama sesuai dengan role akun.
@@ -50,20 +51,21 @@ export function SessionLoadingScreen() {
 }
 
 /**
- * ProtectedRoute: Membatasi akses halaman berdasarkan status login dan role.
+ * ProtectedRoute: Membatasi akses halaman berdasarkan status login, token aktif, dan role.
  * - Jika sesi sedang diverifikasi (loading), tampilkan SessionLoadingScreen.
- * - Jika belum login, arahkan ke /login.
+ * - Jika belum login atau token/user tidak sah, arahkan ke /login.
  * - Jika role tidak sesuai, arahkan ke dashboard role yang bersangkutan.
  */
 export default function ProtectedRoute({ allowedRoles, children }) {
-  const { user, role, loading } = useAuth();
+  const { user, role, loading, isAuthenticated } = useAuth();
   const location = useLocation();
+  const token = getValidToken();
 
   if (loading) {
     return <SessionLoadingScreen />;
   }
 
-  if (!user) {
+  if (!isAuthenticated || !token || !isValidAuthUser(user)) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
@@ -76,16 +78,17 @@ export default function ProtectedRoute({ allowedRoles, children }) {
 
 /**
  * PublicRoute: Hanya dapat diakses saat belum login (misal /login).
- * Jika pengguna sudah login, langsung diarahkan ke dashboard role miliknya.
+ * Jika pengguna sudah login secara sah, langsung diarahkan ke dashboard role miliknya.
  */
 export function PublicRoute({ children }) {
-  const { user, role, loading } = useAuth();
+  const { user, role, loading, isAuthenticated } = useAuth();
+  const token = getValidToken();
 
   if (loading) {
     return <SessionLoadingScreen />;
   }
 
-  if (user) {
+  if (isAuthenticated && token && isValidAuthUser(user)) {
     return <Navigate to={getDashboardPath(role)} replace />;
   }
 

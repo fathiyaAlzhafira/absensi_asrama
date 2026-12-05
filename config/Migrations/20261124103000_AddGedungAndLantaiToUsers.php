@@ -27,10 +27,10 @@ class AddGedungAndLantaiToUsers extends BaseMigration
         $table->update();
 
         // Sinkronisasi data gedung_id dan lantai untuk penghuni yang sudah memiliki kamar
-        $this->execute("UPDATE users u INNER JOIN kamars k ON u.kamar_id = k.id SET u.gedung_id = k.gedung_id, u.lantai = k.lantai WHERE u.kamar_id IS NOT NULL");
+        $this->execute("UPDATE users SET gedung_id = (SELECT k.gedung_id FROM kamars k WHERE k.id = users.kamar_id), lantai = (SELECT k.lantai FROM kamars k WHERE k.id = users.kamar_id) WHERE kamar_id IS NOT NULL");
 
         // Sinkronisasi data gedung_id untuk fasil jika sebelumnya terdaftar di gedungs.id_user
-        $this->execute("UPDATE users u INNER JOIN gedungs g ON g.id_user = u.id SET u.gedung_id = g.id WHERE u.role = 'fasil'");
+        $this->execute("UPDATE users SET gedung_id = (SELECT g.id FROM gedungs g WHERE g.id_user = users.id LIMIT 1) WHERE role = 'fasil' AND EXISTS (SELECT 1 FROM gedungs g WHERE g.id_user = users.id)");
     }
 
     public function down(): void
