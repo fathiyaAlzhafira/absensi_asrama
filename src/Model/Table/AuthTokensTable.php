@@ -16,14 +16,6 @@ class AuthTokensTable extends Table
         $this->setTable($this->resolveTableName('auth_tokens', 'auth_token'));
         $this->setPrimaryKey('id');
 
-        $this->addBehavior('Timestamp', [
-            'events' => [
-                'Model.beforeSave' => [
-                    'created_at' => 'new',
-                ],
-            ],
-        ]);
-
         $this->belongsTo('Users', [
             'foreignKey' => 'user_id',
             'joinType' => 'INNER',

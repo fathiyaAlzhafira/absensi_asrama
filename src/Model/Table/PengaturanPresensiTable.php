@@ -42,15 +42,6 @@ class PengaturanPresensiTable extends Table
         $this->setTable($this->resolveTableName('pengaturan_presensi', 'pengaturan_presensi'));
         $this->setDisplayField('id');
         $this->setPrimaryKey('id');
-
-        $this->addBehavior('Timestamp', [
-            'events' => [
-                'Model.beforeSave' => [
-                    'created_at' => 'new',
-                    'updated_at' => 'always',
-                ],
-            ],
-        ]);
     }
 
     /**

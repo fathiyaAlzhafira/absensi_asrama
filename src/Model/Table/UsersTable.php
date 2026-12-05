@@ -49,15 +49,6 @@ class UsersTable extends Table
         $this->setDisplayField('nama');
         $this->setPrimaryKey('id');
 
-        $this->addBehavior('Timestamp', [
-            'events' => [
-                'Model.beforeSave' => [
-                    'created_at' => 'new',
-                    'updated_at' => 'always',
-                ],
-            ],
-        ]);
-
         $this->belongsTo('Kamars', [
             'foreignKey' => 'kamar_id',
             'joinType' => 'LEFT',

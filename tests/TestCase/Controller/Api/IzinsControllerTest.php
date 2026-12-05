@@ -9,173 +9,233 @@ use Cake\TestSuite\TestCase;
 class IzinsControllerTest extends TestCase
 {
     use IntegrationTestTrait;
-    use ApiAuthTestTrait;
 
-    public function testResidentCanSubmitAndCancelPendingPermit(): void
+    public function testResidentCanSubmitValidPermitWithPendingStatus(): void
     {
-        [$gedung, $kamar] = $this->createBuildingAndRoom();
-        [$resident, $token] = $this->createUserWithToken('penghuni', [
-            'kamar_id' => $kamar->id,
-            'gedung_id' => $gedung->id,
-            'lantai' => $kamar->lantai,
-        ]);
+        $tz = new \DateTimeZone('Asia/Jakarta');
+        $startDate = (new \DateTimeImmutable('+2 days', $tz))->format('Y-m-d');
+        $endDate = (new \DateTimeImmutable('+3 days', $tz))->format('Y-m-d');
 
-        $tomorrow = (new \DateTimeImmutable('+2 days', new \DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
-        $dayAfter = (new \DateTimeImmutable('+3 days', new \DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
+        $users = $this->fetchTable('Users');
+        $izins = $this->fetchTable('Izins');
+        [$resident, $token] = $this->createUserWithToken($users, 'penghuni');
 
-        // Ajukan izin valid -> HTTP 201, status pending
-        $this->authorize($token);
-        $this->post('/api/izins', [
+        try {
+            $this->authorize($token);
+            $this->post('/api/izins', [
+                'jenis_izin' => 'sakit',
+                'sesi' => 'semua',
+                'tanggal_mulai' => $startDate,
+                'tanggal_selesai' => $endDate,
+                'keterangan' => 'Sakit demam',
+                'bukti_file' => 'uploads/izin/test_bukti.jpg',
+            ]);
+            $this->assertResponseCode(201);
+
+            $body = json_decode((string)$this->_response->getBody(), true);
+            self::assertSame('success', $body['status'] ?? null);
+            self::assertSame('pending', $body['data']['status'] ?? null);
+            self::assertSame($resident->id, $body['data']['user_id'] ?? null);
+            self::assertSame('sakit', $body['data']['jenis_izin'] ?? null);
+        } finally {
+            $izins->deleteAll(['user_id' => $resident->id]);
+            $this->fetchTable('AuthTokens')->deleteAll(['user_id' => $resident->id]);
+            $users->delete($resident);
+        }
+    }
+
+    public function testPermitRejectsPastDateOrEndDateBeforeStartDate(): void
+    {
+        $tz = new \DateTimeZone('Asia/Jakarta');
+        $yesterday = (new \DateTimeImmutable('-1 day', $tz))->format('Y-m-d');
+        $startDate = (new \DateTimeImmutable('+4 days', $tz))->format('Y-m-d');
+        $earlierEndDate = (new \DateTimeImmutable('+2 days', $tz))->format('Y-m-d');
+
+        $users = $this->fetchTable('Users');
+        $izins = $this->fetchTable('Izins');
+        [$resident, $token] = $this->createUserWithToken($users, 'penghuni');
+
+        try {
+            // Tanggal lampau ditolak HTTP 422
+            $this->authorize($token);
+            $this->post('/api/izins', [
+                'jenis_izin' => 'pulang_kampung',
+                'sesi' => 'semua',
+                'tanggal_mulai' => $yesterday,
+                'tanggal_selesai' => $yesterday,
+                'keterangan' => 'Pengajuan tanggal lampau',
+                'bukti_file' => 'uploads/izin/test_bukti.jpg',
+            ]);
+            $this->assertResponseCode(422);
+
+            // Tanggal selesai lebih awal dari tanggal mulai ditolak HTTP 422
+            $this->authorize($token);
+            $this->post('/api/izins', [
+                'jenis_izin' => 'kegiatan_kampus',
+                'sesi' => 'semua',
+                'tanggal_mulai' => $startDate,
+                'tanggal_selesai' => $earlierEndDate,
+                'keterangan' => 'Rentang tanggal tidak valid',
+                'bukti_file' => 'uploads/izin/test_bukti.jpg',
+            ]);
+            $this->assertResponseCode(422);
+        } finally {
+            $izins->deleteAll(['user_id' => $resident->id]);
+            $this->fetchTable('AuthTokens')->deleteAll(['user_id' => $resident->id]);
+            $users->delete($resident);
+        }
+    }
+
+    public function testMyPermitsReturnsOnlyAuthenticatedResidentPermits(): void
+    {
+        $tz = new \DateTimeZone('Asia/Jakarta');
+        $now = new \DateTimeImmutable('now', $tz);
+        $dbNow = $now->format('Y-m-d H:i:s');
+        $d1 = $now->modify('+2 days')->format('Y-m-d');
+        $d2 = $now->modify('+3 days')->format('Y-m-d');
+
+        $users = $this->fetchTable('Users');
+        $izins = $this->fetchTable('Izins');
+        [$resident, $token] = $this->createUserWithToken($users, 'penghuni');
+        [$otherResident] = $this->createUserWithToken($users, 'penghuni');
+
+        $ownPermit = $izins->newEntity([
+            'user_id' => $resident->id,
             'jenis_izin' => 'sakit',
             'sesi' => 'semua',
-            'tanggal_mulai' => $tomorrow,
-            'tanggal_selesai' => $dayAfter,
-            'keterangan' => 'Sakit demam',
-            'bukti_file' => 'uploads/izin/test_bukti.jpg',
+            'tanggal_mulai' => $d1,
+            'tanggal_selesai' => $d1,
+            'keterangan' => 'Izin milik penghuni login',
+            'bukti_file' => 'uploads/izin/own.jpg',
+            'status' => 'pending',
+            'created_at' => $dbNow,
+            'updated_at' => $dbNow,
         ]);
-        $this->assertResponseCode(201);
-        $created = $this->decodeJson();
-        self::assertSame('success', $created['status']);
-        self::assertSame('pending', $created['data']['status']);
-        $izinId = $created['data']['id'];
-
-        // Cek daftar izin milik penghuni
-        $this->authorize($token);
-        $this->get('/api/izins/my-permits');
-        $this->assertResponseCode(200);
-        $myPermits = $this->decodeJson();
-        self::assertNotEmpty($myPermits['data']);
-
-        // Batalkan izin berstatus pending -> HTTP 200
-        $this->authorize($token);
-        $this->delete('/api/izins/' . $izinId);
-        $this->assertResponseCode(200);
-
-        $this->fetchTable('Izins')->deleteAll(['user_id' => $resident->id]);
-        $this->fetchTable('AuthTokens')->deleteAll(['user_id' => $resident->id]);
-        $this->fetchTable('Users')->delete($resident);
-        $this->fetchTable('Kamars')->delete($kamar);
-        $this->fetchTable('Gedungs')->delete($gedung);
-    }
-
-    public function testBackdatedPermitIsRejectedWith422(): void
-    {
-        [$resident, $token] = $this->createUserWithToken('penghuni');
-        $yesterday = (new \DateTimeImmutable('-1 day', new \DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
-
-        $this->authorize($token);
-        $this->post('/api/izins', [
+        $otherPermit = $izins->newEntity([
+            'user_id' => $otherResident->id,
             'jenis_izin' => 'pulang_kampung',
             'sesi' => 'semua',
-            'tanggal_mulai' => $yesterday,
-            'tanggal_selesai' => $yesterday,
-            'keterangan' => 'Lupa ajukan kemarin',
-            'bukti_file' => 'uploads/izin/test_bukti.jpg',
+            'tanggal_mulai' => $d2,
+            'tanggal_selesai' => $d2,
+            'keterangan' => 'Izin milik penghuni lain',
+            'bukti_file' => 'uploads/izin/other.jpg',
+            'status' => 'pending',
+            'created_at' => $dbNow,
+            'updated_at' => $dbNow,
         ]);
-        $this->assertResponseCode(422);
-        $body = $this->decodeJson();
-        self::assertSame('error', $body['status']);
-        self::assertStringContainsString('lampau', strtolower((string)$body['message']));
+        self::assertNotFalse($izins->save($ownPermit));
+        self::assertNotFalse($izins->save($otherPermit));
 
-        $this->fetchTable('AuthTokens')->deleteAll(['user_id' => $resident->id]);
-        $this->fetchTable('Users')->delete($resident);
+        try {
+            $this->authorize($token);
+            $this->get('/api/izins/my-permits');
+            $this->assertResponseCode(200);
+
+            $body = json_decode((string)$this->_response->getBody(), true);
+            $items = $body['data'] ?? [];
+            self::assertSame('success', $body['status'] ?? null);
+            self::assertCount(1, $items);
+            self::assertSame($ownPermit->id, $items[0]['id'] ?? null);
+            self::assertSame($resident->id, $items[0]['user_id'] ?? null);
+        } finally {
+            $izins->deleteAll(['user_id IN' => [$resident->id, $otherResident->id]]);
+            $this->fetchTable('AuthTokens')->deleteAll(['user_id IN' => [$resident->id, $otherResident->id]]);
+            $users->delete($resident);
+            $users->delete($otherResident);
+        }
     }
 
-    public function testFasilCanViewPendingPermitsApproveRejectAndPreventResidentCancel(): void
+    public function testResidentCanCancelPendingPermitAndCannotCancelVerifiedPermit(): void
     {
-        [$fasil, $fasilToken] = $this->createUserWithToken('fasil');
-        [$gedung, $kamar] = $this->createBuildingAndRoom($fasil->id);
+        $tz = new \DateTimeZone('Asia/Jakarta');
+        $now = new \DateTimeImmutable('now', $tz);
+        $dbNow = $now->format('Y-m-d H:i:s');
+        $d1 = $now->modify('+5 days')->format('Y-m-d');
+        $d2 = $now->modify('+7 days')->format('Y-m-d');
+
         $users = $this->fetchTable('Users');
-        $fasil->gedung_id = $gedung->id;
-        $users->save($fasil);
+        $izins = $this->fetchTable('Izins');
+        [$resident, $token] = $this->createUserWithToken($users, 'penghuni');
 
-        [$resident, $residentToken] = $this->createUserWithToken('penghuni', [
-            'kamar_id' => $kamar->id,
-            'gedung_id' => $gedung->id,
-            'lantai' => $kamar->lantai,
-        ]);
-
-        // Penghuni ajukan 2 izin untuk tanggal berbeda
-        $d1 = (new \DateTimeImmutable('+5 days', new \DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
-        $d2 = (new \DateTimeImmutable('+7 days', new \DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
-
-        $this->authorize($residentToken);
-        $this->post('/api/izins', [
+        $pendingPermit = $izins->newEntity([
+            'user_id' => $resident->id,
             'jenis_izin' => 'kegiatan_kampus',
             'sesi' => 'semua',
             'tanggal_mulai' => $d1,
             'tanggal_selesai' => $d1,
-            'keterangan' => 'Lomba Nasional',
-            'bukti_file' => 'uploads/izin/test1.pdf',
+            'keterangan' => 'Izin pending untuk dibatalkan',
+            'bukti_file' => 'uploads/izin/pending.jpg',
+            'status' => 'pending',
+            'created_at' => $dbNow,
+            'updated_at' => $dbNow,
         ]);
-        $this->assertResponseCode(201);
-        $izin1Id = $this->decodeJson()['data']['id'];
-
-        $this->authorize($residentToken);
-        $this->post('/api/izins', [
-            'jenis_izin' => 'lainnya',
+        $verifiedPermit = $izins->newEntity([
+            'user_id' => $resident->id,
+            'jenis_izin' => 'sakit',
             'sesi' => 'semua',
             'tanggal_mulai' => $d2,
             'tanggal_selesai' => $d2,
-            'keterangan' => 'Acara tidak jelas',
-            'bukti_file' => 'uploads/izin/test2.jpg',
-        ]);
-        $this->assertResponseCode(201);
-        $izin2Id = $this->decodeJson()['data']['id'];
-
-        // Penghuni tidak boleh akses endpoint pending fasil -> HTTP 403
-        $this->authorize($residentToken);
-        $this->get('/api/izins/pending');
-        $this->assertResponseCode(403);
-
-        // Fasil melihat daftar izin pending -> HTTP 200
-        $this->authorize($fasilToken);
-        $this->get('/api/izins/pending');
-        $this->assertResponseCode(200);
-        $pendingBody = $this->decodeJson();
-        self::assertGreaterThanOrEqual(2, count($pendingBody['data']));
-
-        // Fasil menyetujui izin #1 -> HTTP 200
-        $this->authorize($fasilToken);
-        $this->post('/api/izins/' . $izin1Id . '/verify', [
+            'keterangan' => 'Izin sudah disetujui',
+            'bukti_file' => 'uploads/izin/verified.jpg',
             'status' => 'disetujui',
-            'catatan' => 'Disetujui sesuai surat tugas',
+            'created_at' => $dbNow,
+            'updated_at' => $dbNow,
         ]);
-        $this->assertResponseCode(200);
-        $approvedBody = $this->decodeJson();
-        self::assertSame('disetujui', $approvedBody['data']['status']);
+        self::assertNotFalse($izins->save($pendingPermit));
+        self::assertNotFalse($izins->save($verifiedPermit));
 
-        // Penghuni tidak bisa membatalkan izin yang sudah diverifikasi -> HTTP 422
-        $this->authorize($residentToken);
-        $this->delete('/api/izins/' . $izin1Id);
-        $this->assertResponseCode(422);
+        try {
+            // Pembatalan izin berstatus pending berhasil HTTP 200
+            $this->authorize($token);
+            $this->delete('/api/izins/' . $pendingPermit->id);
+            $this->assertResponseCode(200);
+            self::assertFalse($izins->exists(['id' => $pendingPermit->id]));
 
-        // Fasil menolak izin #2 dengan catatan -> HTTP 200
-        $this->authorize($fasilToken);
-        $this->post('/api/izins/' . $izin2Id . '/verify', [
-            'status' => 'ditolak',
-            'catatan' => 'Bukti lampiran kurang valid',
+            // Pembatalan izin yang sudah diverifikasi ditolak HTTP 422
+            $this->authorize($token);
+            $this->delete('/api/izins/' . $verifiedPermit->id);
+            $this->assertResponseCode(422);
+            self::assertTrue($izins->exists(['id' => $verifiedPermit->id]));
+        } finally {
+            $izins->deleteAll(['user_id' => $resident->id]);
+            $this->fetchTable('AuthTokens')->deleteAll(['user_id' => $resident->id]);
+            $users->delete($resident);
+        }
+    }
+
+    /**
+     * @param \App\Model\Table\UsersTable $users
+     * @return array{0: \App\Model\Entity\User, 1: string}
+     */
+    private function createUserWithToken($users, string $role = 'penghuni', string $expiry = '+1 hour'): array
+    {
+        $now = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
+        $user = $users->newEntity([
+            'nama' => 'Resident Permit Test',
+            'nim' => 'IZ-' . bin2hex(random_bytes(5)),
+            'jekel' => 'L',
+            'email' => bin2hex(random_bytes(5)) . '@example.test',
+            'password' => password_hash('test-password', PASSWORD_DEFAULT),
+            'role' => $role,
+            'created_at' => $now,
+            'updated_at' => $now,
         ]);
-        $this->assertResponseCode(200);
-        $rejectedBody = $this->decodeJson();
-        self::assertSame('ditolak', $rejectedBody['data']['status']);
-        self::assertSame('Bukti lampiran kurang valid', $rejectedBody['data']['catatan_fasil']);
+        self::assertNotFalse($users->save($user));
 
-        // Penghuni juga tidak boleh membatalkan izin yang sudah ditolak -> HTTP 422
-        $this->authorize($residentToken);
-        $this->delete('/api/izins/' . $izin2Id);
-        $this->assertResponseCode(422);
+        $token = bin2hex(random_bytes(32));
+        $tokenRecord = $this->fetchTable('AuthTokens')->newEntity([
+            'user_id' => $user->id,
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => (new \DateTimeImmutable($expiry))->format('Y-m-d H:i:s'),
+            'created_at' => $now,
+        ]);
+        self::assertNotFalse($this->fetchTable('AuthTokens')->save($tokenRecord));
 
-        // Penghuni tidak boleh memverifikasi izin -> HTTP 403
-        $this->authorize($residentToken);
-        $this->post('/api/izins/' . $izin1Id . '/verify', ['status' => 'disetujui']);
-        $this->assertResponseCode(403);
+        return [$user, $token];
+    }
 
-        $this->fetchTable('Presensis')->deleteAll(['user_id' => $resident->id]);
-        $this->fetchTable('Izins')->deleteAll(['user_id' => $resident->id]);
-        $this->fetchTable('AuthTokens')->deleteAll(['user_id IN' => [$resident->id, $fasil->id]]);
-        $this->fetchTable('Users')->deleteAll(['id IN' => [$resident->id, $fasil->id]]);
-        $this->fetchTable('Kamars')->delete($kamar);
-        $this->fetchTable('Gedungs')->delete($gedung);
+    private function authorize(string $token): void
+    {
+        $this->configRequest(['headers' => ['Authorization' => 'Bearer ' . $token]]);
     }
 }

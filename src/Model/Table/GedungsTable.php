@@ -45,15 +45,6 @@ class GedungsTable extends Table
         $this->setDisplayField('nama');
         $this->setPrimaryKey('id');
 
-        $this->addBehavior('Timestamp', [
-            'events' => [
-                'Model.beforeSave' => [
-                    'created_at' => 'new',
-                    'updated_at' => 'always',
-                ],
-            ],
-        ]);
-
         $this->hasMany('Kamars', [
             'foreignKey' => 'gedung_id',
         ]);
