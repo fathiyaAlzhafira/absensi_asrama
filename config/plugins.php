@@ -8,8 +8,8 @@
  */
 
 return [
-    // DebugKit dinonaktifkan sementara karena pdo_sqlite belum aktif.
-    // 'DebugKit' => ['onlyDebug' => true],
+    // DebugKit hanya aktif ketika mode debug.
+    'DebugKit' => ['onlyDebug' => true],
 
     // Bake tetap tersedia untuk kebutuhan CLI.
     'Bake' => [

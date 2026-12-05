@@ -27,14 +27,23 @@ import {
 
 const PRIMARY_API_BASE = 'http://localhost:8765';
 
+const JENIS_IZIN_LABELS = {
+  pulang_kampung: 'Pulang ke Rumah / Kampung',
+  sakit: 'Sakit / Rawat Inap',
+  kegiatan_kampus: 'Kegiatan Akademik / Kampus',
+  keperluan_keluarga: 'Keperluan Keluarga Mendesak',
+  lainnya: 'Lainnya',
+};
+
 const JENIS_IZIN_OPTIONS = [
-  'Semua',
-  'Sakit',
-  'Pulang Kampung',
-  'Urusan Keluarga',
-  'Kegiatan Akademik',
-  'Lainnya',
+  { value: 'Semua', label: 'Semua Jenis' },
+  ...Object.entries(JENIS_IZIN_LABELS).map(([value, label]) => ({ value, label })),
 ];
+
+const getJenisIzinLabel = (jenis) => {
+  if (!jenis) return '-';
+  return JENIS_IZIN_LABELS[jenis] || String(jenis).replace(/_/g, ' ');
+};
 
 const STATUS_OPTIONS = ['Semua', 'pending', 'disetujui', 'ditolak'];
 
@@ -191,8 +200,8 @@ function DetailModal({ izin, onClose, onApprove, onReject }) {
         }}>
           <div>
             <span className="text-small" style={{ color: 'var(--color-neutral)' }}>Jenis Izin</span>
-            <p style={{ fontWeight: '600', color: 'var(--color-text-primary)', marginTop: '2px', textTransform: 'capitalize' }}>
-              {izin.jenis_izin}
+            <p style={{ fontWeight: '600', color: 'var(--color-text-primary)', marginTop: '2px' }}>
+              {getJenisIzinLabel(izin.jenis_izin)}
             </p>
           </div>
           <div>
@@ -362,7 +371,7 @@ function VerifikasiModal({ izin, actionType, onClose, onConfirm, loading }) {
           </div>
           <p className="text-small" style={{ color: 'var(--color-neutral)' }}>NIM: {izin.nim} • Kamar: {izin.kamar}</p>
           <p className="text-small" style={{ color: 'var(--color-neutral)', marginTop: '3px' }}>
-            Jenis: {izin.jenis_izin} • Periode: {formatTanggal(izin.tanggal_mulai)} s/d {formatTanggal(izin.tanggal_selesai)}
+            Jenis: {getJenisIzinLabel(izin.jenis_izin)} • Periode: {formatTanggal(izin.tanggal_mulai)} s/d {formatTanggal(izin.tanggal_selesai)}
           </p>
         </div>
 
@@ -637,8 +646,8 @@ export default function VerifikasiIzin() {
           <div>
             <label className="text-label">Jenis Izin</label>
             <select value={filterJenis} onChange={(e) => setFilterJenis(e.target.value)} style={{ ...inputStyle, marginTop: '6px' }}>
-              {JENIS_IZIN_OPTIONS.map((j) => (
-                <option key={j} value={j}>{j === 'Semua' ? 'Semua Jenis' : j}</option>
+              {JENIS_IZIN_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </div>
@@ -690,7 +699,7 @@ export default function VerifikasiIzin() {
                     </h3>
                     <Badge variant="neutral">NIM: {item.nim}</Badge>
                     <Badge variant="neutral">Kamar {item.kamar}</Badge>
-                    <Badge variant="warning">{item.jenis_izin}</Badge>
+                    <Badge variant="warning">{getJenisIzinLabel(item.jenis_izin)}</Badge>
                   </div>
                   <div className="text-small" style={{ color: 'var(--color-neutral)', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <CalendarDays size={13} />

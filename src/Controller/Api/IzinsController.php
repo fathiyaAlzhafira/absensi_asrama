@@ -257,8 +257,7 @@ class IzinsController extends ApiController
             }
             $gedungInfo = ['id' => $gedung->id, 'nama' => $gedung->nama];
 
-            $fasilLantai = !empty($user->lantai) ? (int)$user->lantai : null;
-            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id, $fasilLantai);
+            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id);
             if (empty($penghuniIds)) {
                 return $this->jsonSuccess([
                     'gedung' => $gedungInfo,
@@ -429,8 +428,7 @@ class IzinsController extends ApiController
                 return $this->authErrorResponse;
             }
 
-            $fasilLantai = !empty($user->lantai) ? (int)$user->lantai : null;
-            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id, $fasilLantai);
+            $penghuniIds = $this->getPenghuniUserIdsByGedung((int)$gedung->id);
             if (empty($penghuniIds)) {
                 return $this->jsonSuccess([]);
             }
@@ -572,54 +570,75 @@ class IzinsController extends ApiController
         }
 
         return $this->jsonError('Gagal membatalkan pengajuan izin.', 500);
-    }
+    } private function syncPermitAttendance(object $izin): void
+{
+    $presensisTable = $this->fetchTable('Presensis');
 
-    private function syncPermitAttendance(object $izin): void
-    {
-        $presensisTable = $this->fetchTable('Presensis');
-        $startStr = is_object($izin->tanggal_mulai) && method_exists($izin->tanggal_mulai, 'format')
-            ? $izin->tanggal_mulai->format('Y-m-d')
-            : substr((string)$izin->tanggal_mulai, 0, 10);
-        $endStr = is_object($izin->tanggal_selesai) && method_exists($izin->tanggal_selesai, 'format')
-            ? $izin->tanggal_selesai->format('Y-m-d')
-            : substr((string)$izin->tanggal_selesai, 0, 10);
+    // Gunakan waktu saat ini dengan timezone Asia/Jakarta.
+    $now = new \DateTimeImmutable(
+        'now',
+        new \DateTimeZone('Asia/Jakarta')
+    );
+    $nowStr = $now->format('Y-m-d H:i:s');
 
-        $sessions = ($izin->sesi === 'subuh' || $izin->sesi === 'malam')
-            ? [$izin->sesi]
-            : ['subuh', 'malam'];
+    $startStr = is_object($izin->tanggal_mulai) && method_exists($izin->tanggal_mulai, 'format')
+        ? $izin->tanggal_mulai->format('Y-m-d')
+        : substr((string)$izin->tanggal_mulai, 0, 10);
 
-        $current = new \DateTimeImmutable($startStr);
-        $end = new \DateTimeImmutable($endStr);
+    $endStr = is_object($izin->tanggal_selesai) && method_exists($izin->tanggal_selesai, 'format')
+        ? $izin->tanggal_selesai->format('Y-m-d')
+        : substr((string)$izin->tanggal_selesai, 0, 10);
 
-        while ($current <= $end) {
-            $dateStr = $current->format('Y-m-d');
-            foreach ($sessions as $sesi) {
-                $existing = $presensisTable->find()
-                    ->where([
-                        'user_id' => $izin->user_id,
-                        'tanggal' => $dateStr,
-                        'sesi' => $sesi,
-                    ])
-                    ->first();
-                if ($existing === null) {
-                    $entity = $presensisTable->newEntity([
-                        'user_id' => $izin->user_id,
-                        'tanggal' => $dateStr,
-                        'waktu' => '00:00:00',
-                        'sesi' => $sesi,
-                        'status' => 'izin',
-                        'keterangan' => 'Izin disetujui: ' . ($izin->keterangan ?: $izin->jenis_izin),
-                    ]);
-                    $presensisTable->save($entity);
-                } elseif (in_array(strtolower((string)$existing->status), ['alpa', 'alfa'], true)) {
-                    $existing->status = 'izin';
-                    $existing->keterangan = 'Izin disetujui: ' . ($izin->keterangan ?: $izin->jenis_izin);
-                    $presensisTable->save($existing);
-                }
+    $sessions = ($izin->sesi === 'subuh' || $izin->sesi === 'malam')
+        ? [$izin->sesi]
+        : ['subuh', 'malam'];
+
+    $current = new \DateTimeImmutable(
+        $startStr,
+        new \DateTimeZone('Asia/Jakarta')
+    );
+    $end = new \DateTimeImmutable(
+        $endStr,
+        new \DateTimeZone('Asia/Jakarta')
+    );
+
+    while ($current <= $end) {
+        $dateStr = $current->format('Y-m-d');
+
+        foreach ($sessions as $sesi) {
+            $existing = $presensisTable->find()
+                ->where([
+                    'user_id' => $izin->user_id,
+                    'tanggal' => $dateStr,
+                    'sesi' => $sesi,
+                ])
+                ->first();
+
+            if ($existing === null) {
+                $entity = $presensisTable->newEntity([
+                    'user_id' => $izin->user_id,
+                    'tanggal' => $dateStr,
+                    'waktu' => '00:00:00',
+                    'sesi' => $sesi,
+                    'status' => 'izin',
+                    'keterangan' => 'Izin disetujui: ' . ($izin->keterangan ?: $izin->jenis_izin),
+                    'created_at' => $nowStr,
+                    'updated_at' => $nowStr,
+                ]);
+
+                $presensisTable->save($entity);
+            } elseif (in_array(strtolower((string)$existing->status), ['alpa', 'alfa'], true)) {
+                $existing->status = 'izin';
+                $existing->keterangan = 'Izin disetujui: ' . ($izin->keterangan ?: $izin->jenis_izin);
+                $existing->updated_at = $nowStr;
+
+                $presensisTable->save($existing);
             }
-            $current = $current->modify('+1 day');
         }
+
+        $current = $current->modify('+1 day');
     }
+}
 
     /**
      * @return array{jam_subuh_selesai: string, jam_malam_selesai: string, subuh_selesai_min: int, malam_selesai_min: int}
