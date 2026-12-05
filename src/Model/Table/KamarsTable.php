@@ -46,6 +46,15 @@ class KamarsTable extends Table
         $this->setDisplayField('nomor_kamar');
         $this->setPrimaryKey('id');
 
+        $this->addBehavior('Timestamp', [
+            'events' => [
+                'Model.beforeSave' => [
+                    'created_at' => 'new',
+                    'updated_at' => 'always',
+                ],
+            ],
+        ]);
+
         $this->belongsTo('Gedungs', [
             'foreignKey' => 'gedung_id',
             'joinType' => 'LEFT',
