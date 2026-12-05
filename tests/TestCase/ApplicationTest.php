@@ -51,20 +51,20 @@ class ApplicationTest extends TestCase
     }
 
     /**
-     * Test bootstrap in debug mode (DebugKit disabled in config/plugins.php).
-     *
-     * @return void
-     */
-    public function testBootstrapInDebug()
-    {
-        Configure::write('debug', true);
-        $app = new Application(dirname(__DIR__, 2) . '/config');
-        $app->bootstrap();
-        $plugins = $app->getPlugins();
+ * Test bootstrap in debug mode.
+ *
+ * @return void
+ */
+public function testBootstrapInDebug()
+{
+    Configure::write('debug', true);
+    $app = new Application(dirname(__DIR__, 2) . '/config');
+    $app->bootstrap();
+    $plugins = $app->getPlugins();
 
-        $this->assertFalse($plugins->has('DebugKit'), 'plugins has DebugKit?');
-        $this->assertTrue($plugins->has('Migrations'), 'plugins has Migrations?');
-    }
+    $this->assertTrue($plugins->has('DebugKit'), 'plugins has DebugKit?');
+    $this->assertTrue($plugins->has('Migrations'), 'plugins has Migrations?');
+}
 
     /**
      * testMiddleware
