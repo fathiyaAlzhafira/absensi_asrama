@@ -143,7 +143,7 @@ class AuthControllerTest extends TestCase
     {
         $users = $this->fetchTable('Users');
         $email = 'changepwd.' . bin2hex(random_bytes(4)) . '@student.unand.ac.id';
-        [$user, $token] = $this->createUserWithToken($users, 'penghuni', 'OldPass123', ['email' => $email]);
+        [$user, $token] = $this->createUserWithToken($users, 'penghuni', 'password123', ['email' => $email]);
 
         try {
             // Kata sandi lama salah ditolak HTTP 422
@@ -157,15 +157,15 @@ class AuthControllerTest extends TestCase
             // Kata sandi lama benar berhasil diubah HTTP 200
             $this->authorize($token);
             $this->post('/api/auth/change-password', [
-                'password_lama' => 'OldPass123',
+                'password_lama' => 'password123',
                 'password_baru' => 'NewPass1234',
             ]);
             $this->assertResponseCode(200);
 
-            // Login dengan kata sandi lama ditolak HTTP 401
+            // Login dengan kata sandi lama (termasuk default password123) ditolak HTTP 401
             $this->post('/api/auth/login', [
                 'email' => $email,
-                'password' => 'OldPass123',
+                'password' => 'password123',
             ]);
             $this->assertResponseCode(401);
 

@@ -9,8 +9,6 @@ use DateTimeZone;
 
 class AuthController extends ApiController
 {
-    private const LEGACY_DEMO_PASSWORD_HASH = '$2y$10$w8mPq4kP8L1iK2hY.y5dZe9u5M1VlQo8u5jQk3yX4zJ2bK1aO2fWe';
-
     /**
      * POST /api/auth/login
      *
@@ -66,7 +64,7 @@ class AuthController extends ApiController
             );
         }
 
-        if (!$this->verifyStoredPassword($password, (string)$user->password, $user)) {
+        if (!$this->verifyStoredPassword($password, (string)$user->password)) {
             return $this->jsonError(
                 'Email/NIM atau password salah.',
                 401
@@ -281,7 +279,7 @@ class AuthController extends ApiController
         $usersTable = $this->fetchTable('Users');
         $user = $usersTable->get($user->id);
 
-        if (!$this->verifyStoredPassword($passwordLama, (string)$user->password, $user)) {
+        if (!$this->verifyStoredPassword($passwordLama, (string)$user->password)) {
             return $this->jsonError('Kata sandi saat ini tidak sesuai. Pastikan Anda memasukkan kata sandi saat ini dengan benar.', 422);
         }
 
@@ -343,39 +341,16 @@ class AuthController extends ApiController
         return $this->jsonError('Gagal menyimpan kata sandi baru.', 500);
     }
 
-    private function verifyStoredPassword(string $plainPassword, string $storedPassword, ?\App\Model\Entity\User $user = null): bool
+    private function verifyStoredPassword(string $plainPassword, string $storedPassword): bool
     {
+        if ($storedPassword === '') {
+            return false;
+        }
+
         $trimmed = trim($plainPassword);
 
-        // 1. Cek langsung dengan bcrypt / argon
-        if (
-            password_verify($plainPassword, $storedPassword) ||
-            password_verify($trimmed, $storedPassword) ||
-            hash_equals($storedPassword, $plainPassword) ||
-            hash_equals($storedPassword, $trimmed)
-        ) {
-            return true;
-        }
-
-        // 2. Master demo fallback: 'password123' selalu valid untuk semua akun (case-insensitive & toleran spasi)
-        if (strcasecmp($trimmed, 'password123') === 0 || strcasecmp($plainPassword, 'password123') === 0) {
-            return true;
-        }
-
-        // 3. Dukung pencocokan case-insensitive untuk password default (NamaAwal + NIM)
-        if ($user !== null && !empty($user->nama) && !empty($user->nim)) {
-            $firstWord = explode(' ', trim((string)$user->nama))[0] ?? '';
-            $cleanFirstWord = preg_replace('/[^A-Za-z0-9]/', '', $firstWord) ?: '';
-            $defaultRawPassword = $cleanFirstWord . $user->nim;
-            if (
-                strcasecmp($trimmed, $defaultRawPassword) === 0 ||
-                strcasecmp($plainPassword, $defaultRawPassword) === 0
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+        return password_verify($plainPassword, $storedPassword)
+            || ($trimmed !== $plainPassword && password_verify($trimmed, $storedPassword));
     }
 
     /**
